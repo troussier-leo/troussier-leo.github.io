@@ -256,7 +256,9 @@ function render(){Q=plan();const {F,W}=Q,D0=W[0];cur=D0.done?W.find((x,i)=>i&&x.
   else{const nx=W.find((x,i)=>i&&x.s);$('when').textContent='Aujourd\'hui';$('t').textContent='Repos';$('meta').textContent='';$('r').textContent=cap2(D0.rest||'')+(nx?' Prochaine séance : '+nx.s.n.toLowerCase()+', '+dl(nx.d)+'.':'');$('blk').innerHTML=''}
   const Y=S.day.d===F.n?S.day:{};$('back').hidden=!(cur&&W.find(x=>x.d===cur.d).cus);$('aM').innerHTML=opts(OPT,Y.m);$('aZ').value=S.pain.z?S.pain.z+S.pain.l:'';
   $('pn').textContent=S.pain.z&&+S.pain.l>1?'Si la douleur est vive, gonfle ou dure plus d\'une semaine, vois un médecin ou un kiné.':'';
-  $('week').innerHTML=W.slice(1).map((x,i)=>x.s&&!x.rest?`<details><summary><span class="m">${dl(x.d)}</span><b>${esc(x.s.n)}</b><span class="m s">${x.s.min} min</span></summary><div class="in"><p class="s">${esc(x.why)}</p>${blocks(x.s)}<button data-s="${i+1}" style="width:100%;margin-top:12px">${sentSame(x.d,x.s)?'✓ Envoyée':'Envoyer pour '+dl(x.d)}</button></div></details>`:`<details class="off"><summary><span class="m">${dl(x.d)}</span><b>Repos</b></summary><p class="in s m">${esc(cap2(x.rest||''))}</p></details>`).join('');
+  /* garder ouverts les jours que l'on est en train de lire quand la page s'actualise */
+  const op=[...document.querySelectorAll('#week details[open]')].map(e=>e.dataset.day);
+  $('week').innerHTML=W.slice(1).map((x,i)=>x.s&&!x.rest?`<details data-day="${x.d}"${op.includes(x.d)?' open':''}><summary><span class="m">${dl(x.d)}</span><b>${esc(x.s.n)}</b><span class="m s">${x.s.min} min</span></summary><div class="in"><p class="s">${esc(x.why)}</p>${blocks(x.s)}<button data-s="${i+1}" style="width:100%;margin-top:12px">${sentSame(x.d,x.s)?'✓ Envoyée':'Envoyer pour '+dl(x.d)}</button></div></details>`:`<details class="off" data-day="${x.d}"${op.includes(x.d)?' open':''}><summary><span class="m">${dl(x.d)}</span><b>Repos</b></summary><p class="in s m">${esc(cap2(x.rest||''))}</p></details>`).join('');
   const gone=W.some(x=>!x.s&&!x.done&&S.sent[x.d]);$('all').hidden=!gone&&!W.some(x=>x.s&&!x.done);$('all').textContent=W.some(x=>S.sent[x.d]&&!x.done)?'Mettre à jour toute la semaine':'Envoyer toute la semaine';progress();$('foot').textContent=$('foot2').textContent='Conseils d\'entraînement généraux, pas un avis médical. Version '+V+'.'}
 const cap2=t=>t?t[0].toUpperCase()+t.slice(1)+'.':'';
 
@@ -291,7 +293,7 @@ $('nS').onclick=()=>show('S');$('nP').onclick=()=>show('P');
 
 /* ---------- Envoi ---------- */
 /* xs : séances à envoyer ; off : jours dont la séance envoyée doit être retirée */
-async function push(xs,off,btn,m){if(busy||(!xs.length&&!off.length))return;if(demo){m.textContent='Exemple : connecte ta clé dans Réglages pour envoyer.';return}
+async function push(xs,off,btn,m){xs=xs.filter(x=>x&&x.s);if(busy||(!xs.length&&!off.length))return;if(demo){m.textContent='Exemple : connecte ta clé dans Réglages pour envoyer.';return}
   busy=true;btn.disabled=true;const old=btn.textContent;btn.textContent='Envoi…';m.textContent='';let ok='';
   try{let nt='';const id=(d,k)=>'coach-'+d+'-'+k,E=xs.map(x=>({x,t:txt(x.s)})),isH=e=>/% HR/.test(e.t),del=L=>L.length?api('/athlete/0/events/bulk-delete',{method:'PUT',body:L.map(external_id=>({external_id}))}):null;
     if(E.some(isH)&&X.mh===0){try{const h=hrMax();await api('/athlete/0/sport-settings/Run',{method:'PUT',body:{max_hr:h}});X.mh=h;nt+=' J\'ai aussi réglé ta FC max dans intervals.icu ('+h+' bpm), nécessaire pour la cible cardio.';store('coach-solo-data',X);E.forEach(e=>e.t=txt(e.x.s))}catch(e){}}
@@ -307,9 +309,9 @@ async function push(xs,off,btn,m){if(busy||(!xs.length&&!off.length))return;if(d
 async function refresh(force){if(demo||!S.key||busy||(!force&&Date.now()-X.at<3*60e3))return;busy=true;$('ref').textContent='Lecture…';let er='';try{await pull();await readTest()}catch(e){er=e.message==='key'?'Clé API refusée : vérifie-la dans Réglages.':'Pas de nouvelles données : intervals.icu est injoignable.'}busy=false;$('ref').textContent='Actualiser';render();if(er){$('why').textContent=er+' '+$('why').textContent}}
 $('ref').onclick=()=>refresh(true);$('send').onclick=()=>cur?push([cur],[],$('send'),$('msg')):push([],[Q.F.n],$('send'),$('wm'));
 $('all').onclick=()=>push(Q.W.filter(x=>x.s&&!x.done),Q.W.filter(x=>!x.s&&!x.done&&S.sent[x.d]).map(x=>x.d),$('all'),$('wm'));
-$('week').onclick=async e=>{const b=e.target.closest('[data-s]');if(b)await push([Q.W[+b.dataset.s]],[],b,$('wm'))};
-$('tb').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;const k=Object.keys(S.tst).sort().pop(),t=S.tst[k];if(b.dataset.t==='no'&&t.v){S.vma=t.old;S.vmaD=t.od;S.vh=S.vh.filter(x=>x.d!==ymd(Date.now()));if(!S.vh.length)vlog()}t.ok=1;save();render()};
-$('fb').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;const a=X.a[0],r=+b.dataset.r,k=norm(a).k;S.rpe[a.id]=r;if(LIB[k]){S.lv[k]=Math.max(0,LV(k)+(r===3?1:r===6?.5:r===10?-1:0));if(LIB[k].g==='qual'&&S.sent[a.d]&&(r===3||r===10)){S.vma=Math.round(S.vma*(r===3?1.01:.99)*100)/100;vlog()}}save();render()};
+$('week').onclick=async e=>{const b=e.target.closest('button[data-s]'),x=b&&Q.W[+b.dataset.s];if(x&&x.s)await push([x],[],b,$('wm'))};
+$('tb').onclick=e=>{const b=e.target.closest('button[data-t]');if(!b)return;const k=Object.keys(S.tst).sort().pop(),t=S.tst[k];if(b.dataset.t==='no'&&t.v){S.vma=t.old;S.vmaD=t.od;S.vh=S.vh.filter(x=>x.d!==ymd(Date.now()));if(!S.vh.length)vlog()}t.ok=1;save();render()};
+$('fb').onclick=e=>{const b=e.target.closest('button[data-r]');if(!b)return;const a=X.a[0],r=+b.dataset.r,k=norm(a).k;S.rpe[a.id]=r;if(LIB[k]){S.lv[k]=Math.max(0,LV(k)+(r===3?1:r===6?.5:r===10?-1:0));if(LIB[k].g==='qual'&&S.sent[a.d]&&(r===3||r===10)){S.vma=Math.round(S.vma*(r===3?1.01:.99)*100)/100;vlog()}}save();render()};
 const dayset=(k,v)=>{const n=ymd(Date.now());if(S.day.d!==n)S.day={d:n};S.day[k]=v;delete S.cus[n];save();render()};
 $('back').onclick=()=>{if(cur)delete S.cus[cur.d];save();render()};
 $('aM').onchange=e=>dayset('m',e.target.value);$('aZ').onchange=e=>{const v=e.target.value;S.pain={z:v.slice(0,3),l:+v[3]||1};S.cus={};S.alt={};save();render()};
@@ -384,7 +386,7 @@ $('demo').onclick=()=>{demo=true;const n=ymd(Date.now());X={at:Date.now(),thr:tr
   a:[...Array(24)].map((_,i)=>{const d=add(n,-2-Math.round(i*2.3)),r=i%3!==1;return {id:'x'+i,d,ts:noon(d),ty:r?'Run':'WeightTraining',n:'',s:r?2400:3000,m:r?6800-i*15:0,hr:r?148:118,hx:184,ld:r?45:38}})};$('set').hidden=true;render()};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(!demo&&S.key)render();refresh()}});setInterval(()=>{if(document.visibilityState==='visible')refresh()},5*60e3);
 /* Mise à jour automatique : compare avec la version en ligne et recharge une seule fois si elle est plus récente. Changer V à chaque mise en ligne. */
-const V='2026-12-22-7';
+const V='2026-12-22-8';
 async function upd(){if(!APP||busy||think||$('q').value||!$('set').hidden)return;try{const r=await fetch(location.pathname,{cache:'reload'});if(!r.ok)return;const v=((await r.text()).match(/const V='([^']+)'/)||[])[1];if(v&&v!==V&&!busy&&!think&&!$('q').value&&sessionStorage.getItem('coach-v')!==v){sessionStorage.setItem('coach-v',v);location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(upd,3000)});
 if(S.key){render();refresh(true).then(upd)}else{openSet()}
