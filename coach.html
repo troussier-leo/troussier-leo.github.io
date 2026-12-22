@@ -257,8 +257,10 @@ $('alt').onclick=()=>{const n=ymd(Date.now());delete S.cus[n];S.alt={d:n,n:(S.al
 
 /* ---------- Discussion : règles simples sans clé, Claude avec une clé ---------- */
 $('cx').onclick=()=>{S.ck='';save();$('cx').hidden=true;$('ck').placeholder=''};
-let C_=load('coach-solo-chat',[]),think=false;
-const say=(r,t)=>{C_.push({r,t});C_=C_.slice(-16);store('coach-solo-chat',C_);log()};
+/* La discussion repart de zéro à chaque ouverture, ou au retour après 15 minutes */
+let C_=[],think=false,away=0;try{localStorage.removeItem('coach-solo-chat')}catch(e){}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')away=Date.now();else if(away&&!think&&Date.now()-away>15*60e3){C_=[];log()}});
+const say=(r,t)=>{C_.push({r,t});C_=C_.slice(-16);log()};
 function log(){$('log').innerHTML=C_.slice(-6).map(m=>`<p class="${m.r==='u'?'u':''}">${esc(m.t)}</p>`).join('')+(think?'<p class="m">Je réfléchis…</p>':'')}
 const flat=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/’/g,"'");
 function place(d,s,why,k){const n=ymd(Date.now());Object.keys(S.cus).forEach(x=>{if(x<n)delete S.cus[x]});S.cus[d]={s,why,at:Date.now(),k,g:s.g||(LIB[k]||{}).g||'easy'};save();render()}
