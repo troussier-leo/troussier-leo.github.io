@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; connect-src https://intervals.icu https://api.anthropic.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; connect-src 'self' https://intervals.icu https://api.anthropic.com; base-uri 'none'; form-action 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -65,7 +65,7 @@ section{padding-top:28px}details>summary{cursor:pointer;list-style:none}summary:
   <div class="adj"><label>J'ai<select id="aM"></select></label><label>Douleur<select id="aZ"><option value="">Aucune</option><option value="bas1">Jambe, gêne légère</option><option value="bas2">Jambe, vraie douleur</option><option value="dos1">Dos, gêne légère</option><option value="dos2">Dos, vraie douleur</option></select></label>
   <button id="back" hidden>Revenir à la séance du coach</button><button id="alt">Propose-moi autre chose</button></div><p class="s m" id="pn" style="margin-top:8px"></p>
  </section>
- <section id="chat"><h3>Demande au coach</h3><div id="log" aria-live="polite"></div>
+ <section id="chat"><div style="display:flex;justify-content:space-between;align-items:center"><h3>Demande au coach</h3><button id="clr" hidden style="border:0;padding:0;min-height:44px;font-size:14px;text-decoration:underline">Effacer</button></div><div id="log" aria-live="polite"></div>
   <form id="cf"><textarea id="q" rows="1" aria-label="Ta demande" placeholder="Écris ta demande"></textarea><button>Envoyer</button></form>
   <div id="ideas"><button>Footing facile</button><button>J'ai 30 min</button><button>Je suis fatigué</button><button>Fractionné demain</button></div></section>
  <section class="wk"><h3>Les prochains jours</h3><p class="s m" style="margin-bottom:8px">Prévision, recalculée chaque matin selon ta forme.</p><div id="week"></div></section>
@@ -226,7 +226,7 @@ function render(){Q=plan();const {F,W}=Q,D0=W[0];cur=D0.done?W.find((x,i)=>i&&x.
   const Y=S.day.d===F.n?S.day:{};$('back').hidden=!(cur&&W.find(x=>x.d===cur.d).cus);$('aM').innerHTML=opts(OPT,Y.m);$('aZ').value=S.pain.z?S.pain.z+S.pain.l:'';
   $('pn').textContent=S.pain.z&&+S.pain.l>1?'Si la douleur est vive, gonfle ou dure plus d\'une semaine, vois un médecin ou un kiné.':'';
   $('week').innerHTML=W.slice(1).map((x,i)=>x.s&&!x.rest?`<details><summary><span class="m">${dl(x.d)}</span><b>${esc(x.s.n)}</b><span class="m s">${x.s.min} min</span></summary><div class="in"><p class="s">${esc(x.why)}</p>${blocks(x.s)}<button data-s="${i+1}" style="width:100%;margin-top:12px">${sentSame(x.d,x.s)?'✓ Envoyée':'Envoyer pour '+dl(x.d)}</button></div></details>`:`<details class="off"><summary><span class="m">${dl(x.d)}</span><b>Repos</b></summary><p class="in s m">${esc(cap2(x.rest||''))}</p></details>`).join('');
-  evo();$('foot').textContent='VMA '+fr(S.vma)+' km/h, allures d\'endurance '+mmss(EASY()[0])+' à '+mmss(EASY()[1])+' /km. Les conseils de cette appli suivent des règles d\'entraînement générales, pas un avis médical.'}
+  evo();$('foot').textContent='VMA '+fr(S.vma)+' km/h, allures d\'endurance '+mmss(EASY()[0])+' à '+mmss(EASY()[1])+' /km. Les conseils de cette appli suivent des règles d\'entraînement générales, pas un avis médical. Version '+V+'.'}
 const cap2=t=>t?t[0].toUpperCase()+t.slice(1)+'.':'';
 function line(t,now,S1,S2,cap){const all=[...S1,...(S2||[])];if(S1.length<4)return '';const x0=Math.min(...all.map(p=>p[0])),x1=Math.max(...all.map(p=>p[0])),lo=Math.min(...all.map(p=>p[1])),hi=Math.max(...all.map(p=>p[1])),p=(a,c)=>`<path class="${c}" d="${a.map((q,i)=>(i?'L':'M')+((q[0]-x0)/(x1-x0||1)*300).toFixed(1)+' '+(78-(q[1]-lo)/(hi-lo||1)*72).toFixed(1)).join('')}"/>`;
   return `<div class="ch"><header><b>${t}</b><span class="s">${now}</span></header><svg viewBox="0 0 300 84" preserveAspectRatio="none" role="img" aria-label="${t}">${S2?p(S2,'b'):''}${p(S1,'a')}</svg><p class="s m">${cap}</p></div>`}
@@ -261,7 +261,8 @@ $('cx').onclick=()=>{S.ck='';save();$('cx').hidden=true;$('ck').placeholder=''};
 let C_=[],think=false,away=0;try{localStorage.removeItem('coach-solo-chat')}catch(e){}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')away=Date.now();else if(away&&!think&&Date.now()-away>15*60e3){C_=[];log()}});
 const say=(r,t)=>{C_.push({r,t});C_=C_.slice(-16);log()};
-function log(){$('log').innerHTML=C_.slice(-6).map(m=>`<p class="${m.r==='u'?'u':''}">${esc(m.t)}</p>`).join('')+(think?'<p class="m">Je réfléchis…</p>':'')}
+$('clr').onclick=()=>{if(!think){C_=[];log()}};
+function log(){$('clr').hidden=!C_.length;$('log').innerHTML=C_.slice(-6).map(m=>`<p class="${m.r==='u'?'u':''}">${esc(m.t)}</p>`).join('')+(think?'<p class="m">Je réfléchis…</p>':'')}
 const flat=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/’/g,"'");
 function place(d,s,why,k){const n=ymd(Date.now());Object.keys(S.cus).forEach(x=>{if(x<n)delete S.cus[x]});S.cus[d]={s,why,at:Date.now(),k,g:s.g||(LIB[k]||{}).g||'easy'};save();render()}
 /* avis honnête sur la demande, selon la forme et les séances récentes */
@@ -321,7 +322,11 @@ $('out').onclick=()=>{const b=$('out');if(b.dataset.c!=='1'){b.dataset.c='1';b.t
 $('demo').onclick=()=>{demo=true;const n=ymd(Date.now());X={at:Date.now(),thr:true,w:[...Array(60)].map((_,i)=>{const d=add(n,i-59),z=Math.sin(i*1.7);return {d,v2:Math.round(47+i*.03),rhr:Math.round(52-i*.03+z*2),hrv:Math.round(62+i*.05+z*5),sl:26500+z*2500,ss:78,rd:0,ctl:22+i*.2+z,atl:24+i*.15+z*6}}),
   a:[...Array(24)].map((_,i)=>{const d=add(n,-2-Math.round(i*2.3)),r=i%3!==1;return {id:'x'+i,d,ts:noon(d),ty:r?'Run':'WeightTraining',n:'',s:r?2400:3000,m:r?6800-i*15:0,hr:r?148:118,hx:184,ld:r?45:38}})};$('set').hidden=true;render()};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(!demo&&S.key)render();refresh()}});setInterval(()=>{if(document.visibilityState==='visible')refresh()},5*60e3);
-if(S.key){render();refresh(true)}else{openSet()}
+/* Mise à jour automatique : compare avec la version en ligne et recharge une seule fois si elle est plus récente. Changer V à chaque mise en ligne. */
+const V='2026-12-22-5';
+async function upd(){if(!APP||busy||think||$('q').value||!$('set').hidden)return;try{const r=await fetch(location.pathname,{cache:'reload'});if(!r.ok)return;const v=((await r.text()).match(/const V='([^']+)'/)||[])[1];if(v&&v!==V&&!busy&&!think&&!$('q').value&&sessionStorage.getItem('coach-v')!==v){sessionStorage.setItem('coach-v',v);location.reload()}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(upd,3000)});
+if(S.key){render();refresh(true).then(upd)}else{openSet()}
 }
 </script>
 </body>
