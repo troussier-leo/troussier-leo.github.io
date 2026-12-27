@@ -67,6 +67,7 @@ section{padding-top:28px}details>summary{cursor:pointer;list-style:none}summary:
 <div class="w">
  <div class="box" id="tb" hidden></div>
  <div class="box" id="fb" hidden></div>
+ <div class="box" id="xh" hidden><p class="s m">Exception, en salle</p><h2 id="xt"></h2><p class="s m" id="xm"></p><div id="xb"></div><button class="pri" id="xs">Envoyer sur ma montre</button><p id="xg" class="m" role="status" style="margin-top:8px"></p></div>
  <section><p class="s m" id="when"></p><h2 id="t"></h2><p class="s m" id="meta"></p><p class="why2" id="r"></p>
   <div id="blk"></div>
   <div id="act"><button class="pri" id="send">Envoyer sur ma montre</button><p id="msg" class="m" role="status"></p></div>
@@ -241,7 +242,7 @@ function sentSame(d,s){const x=S.sent[d];return x&&x.t===txt(s)}
 function debrief(a){const m=[a.m>300?fr(a.m/1000)+' km':'',Math.round(a.s/60)+' min',a.hr?'FC '+Math.round(a.hr):''].filter(Boolean).join(', '),k=norm(a).k;let c='';const run=/run/i.test(a.ty),lim=EH()[1];
   if(run&&['easy','long'].includes(k)&&a.hr)c=a.hr>lim+3?'Un peu trop vite pour de l\'endurance : reste sous '+lim+' bpm la prochaine fois, quitte à marcher dans les côtes.':'Bien géré : tu es resté en endurance.';
   return {m,c}}
-function render(){Q=plan();const {F,W}=Q,D0=W[0];cur=D0.done?W.find((x,i)=>i&&x.s):D0.s?D0:null;document.body.dataset.s=F.st;
+function render(){drawX();Q=plan();const {F,W}=Q,D0=W[0];cur=D0.done?W.find((x,i)=>i&&x.s):D0.s?D0:null;document.body.dataset.s=F.st;
   $('date').textContent=dl(F.n)+' · '+(demo?'exemple':X.at?'synchro '+new Date(X.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'');
   $('word').textContent=({go:'Feu vert',mid:'On calme',stop:'Repos',non:'Bonjour'})[F.st];$('sc').innerHTML=F.sc!=null?F.sc+'<small>/100</small>':'';
   const w=F.why,cap=t=>t?t[0].toUpperCase()+t.slice(1):'';
@@ -306,6 +307,13 @@ async function push(xs,off,btn,m){xs=xs.filter(x=>x&&x.s);if(busy||(!xs.length&&
     ok=(E.length>1?E.length+' séances envoyées. Synchronise ta montre : elles sont dans Entraînement, Calendrier.':E.length?'Envoyée. Synchronise ta montre : tu la trouveras dans Entraînement, Calendrier (activité Course).':'Retirée. Synchronise ta montre.')+nt}
   catch(e){m.textContent=e.message==='key'?'Clé API refusée : vérifie-la dans Réglages.':e.message==='net'?'Pas de connexion à intervals.icu. Réessaie.':'L\'envoi a échoué ('+e.message+'). Réessaie.'}
   busy=false;btn.disabled=false;btn.textContent=old;if(ok){render();if(m.closest('#act')&&$('act').hidden)m=$('wm');m.textContent=ok}}
+/* Séance de salle exceptionnelle, hors plan : disparaît après sa date */
+const XH={d:'2026-12-28',s:{n:'Circuit Hyrox',b:[{n:'Échauffement',x:1,i:[{n:'Rameur tranquille',s:300},{n:'Squats, pompes, bras',s:180}]},{n:'Circuit',x:3,i:[{n:'SkiErg',s:120,cue:'2:20 à 2:25 /500 m au tour 1, puis 2:10 à 2:20'},{n:'Récup',s:45},{n:'Farmer carry',s:60,cue:'marche rapide, sans poser'},{n:'Récup',s:45},{n:'Rameur',s:120,cue:'2:08 à 2:15 /500 m au tour 1, puis 2:00 à 2:08'},{n:'Récup',s:45},{n:'Wall balls',s:60,cue:'15 à 22 répétitions'},{n:'Récup',s:120}]},{n:'Retour au calme',x:1,i:[{n:'Vélo doux',s:300}]}]}};
+function drawX(){const on=ymd(Date.now())<=XH.d;$('xh').hidden=!on;if(!on)return;$('xt').textContent=XH.s.n;$('xm').textContent=dl(XH.d)+' · 44 min · muscu · sans course';$('xb').innerHTML=blocks(XH.s);$('xs').textContent=load('coach-xh','')===XH.d?'✓ Envoyée, renvoyer':'Envoyer sur ma montre'}
+$('xs').onclick=async()=>{const m=$('xg'),b=$('xs');if(busy)return;if(demo||!S.key){m.textContent='Connecte ta clé dans Réglages pour envoyer.';return}busy=true;b.disabled=true;b.textContent='Envoi…';m.textContent='';
+  try{const q=await api('/athlete/0/events/bulk?upsert=true',{method:'POST',body:[{category:'WORKOUT',type:'WeightTraining',start_date_local:XH.d+'T00:00:00',name:XH.s.n,description:txt(XH.s),external_id:'coach-'+XH.d+'-hyrox'}]});if(!Array.isArray(q)||!q.length)throw Error('vide');store('coach-xh',XH.d);m.textContent='Envoyée. Synchronise ta montre : cherche-la dans l\'activité Muscu, puis Entraînement, Calendrier.'}
+  catch(e){m.textContent=e.message==='key'?'Clé API refusée : vérifie-la dans Réglages.':e.message==='net'?'Pas de connexion à intervals.icu. Réessaie.':'L\'envoi a échoué ('+e.message+'). Réessaie.'}
+  busy=false;b.disabled=false;drawX()};
 async function refresh(force){if(demo||!S.key||busy||(!force&&Date.now()-X.at<3*60e3))return;busy=true;$('ref').textContent='Lecture…';let er='';try{await pull();await readTest()}catch(e){er=e.message==='key'?'Clé API refusée : vérifie-la dans Réglages.':'Pas de nouvelles données : intervals.icu est injoignable.'}busy=false;$('ref').textContent='Actualiser';render();if(er){$('why').textContent=er+' '+$('why').textContent}}
 $('ref').onclick=()=>refresh(true);$('send').onclick=()=>cur?push([cur],[],$('send'),$('msg')):push([],[Q.F.n],$('send'),$('wm'));
 $('all').onclick=()=>push(Q.W.filter(x=>x.s&&!x.done),Q.W.filter(x=>!x.s&&!x.done&&S.sent[x.d]).map(x=>x.d),$('all'),$('wm'));
@@ -398,7 +406,7 @@ $('demo').onclick=()=>{demo=true;const n=ymd(Date.now());X={at:Date.now(),thr:tr
   a:[...Array(24)].map((_,i)=>{const d=add(n,-2-Math.round(i*2.3)),r=i%3!==1;return {id:'x'+i,d,ts:noon(d),ty:r?'Run':'WeightTraining',n:'',s:r?2400:3000,m:r?6800-i*15:0,hr:r?148:118,hx:184,ld:r?45:38}})};$('set').hidden=true;render()};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(!demo&&S.key)render();refresh()}});setInterval(()=>{if(document.visibilityState==='visible')refresh()},5*60e3);
 /* Mise à jour automatique : compare avec la version en ligne et recharge une seule fois si elle est plus récente. Changer V à chaque mise en ligne. */
-const V='2026-12-22-9';
+const V='2026-12-27-10';
 async function upd(){if(!APP||busy||think||$('q').value||!$('set').hidden)return;try{const r=await fetch(location.pathname,{cache:'reload'});if(!r.ok)return;const v=((await r.text()).match(/const V='([^']+)'/)||[])[1];if(v&&v!==V&&!busy&&!think&&!$('q').value&&sessionStorage.getItem('coach-v')!==v){sessionStorage.setItem('coach-v',v);location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(upd,3000)});
 if(S.key){render();refresh(true).then(upd)}else{openSet()}
